@@ -7,10 +7,14 @@ the system into that state and asserts it is refused, with the reason.
 """
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 
+import awiam
 from awiam import Directory, DirectoryUnreadableError, Sessions, Subject
+from awiam.cli import main as cli_main
 
 
 def store(tmp_path):
@@ -102,3 +106,25 @@ def test_purge_only_removes_expired(tmp_path):
     Sessions(d, ttl=-1).issue("david")
     assert Sessions(d).purge_expired() == 1
     assert Sessions(d).resolve(live), "purge must not touch a live session"
+
+
+def test_version_matches_pyproject():
+    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    match = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.MULTILINE)
+    assert match is not None
+    assert awiam.__version__ == match.group(1)
+
+
+def test_cli_version_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["--version"])
+    assert exc.value.code == 0
+    assert awiam.__version__ in capsys.readouterr().out
+
+
+def test_cli_corrupt_store_exits_two(tmp_path, capsys):
+    store_path = tmp_path / "iam.json"
+    store_path.write_text("{not json", encoding="utf-8")
+    rc = cli_main(["--store", str(store_path), "list"])
+    assert rc == 2
+    assert "DEAD:" in capsys.readouterr().err

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from . import __version__
 from .directory import Directory, DirectoryUnreadableError, Subject
 from .sessions import Sessions
 
@@ -25,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
         if _aw_state.cli_banner(_sv if _sv is not None else __import__("sys").argv[1:]):
             return 0
     ap = argparse.ArgumentParser(prog="awiam", description=__doc__)
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     ap.add_argument("--store", default="iam.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

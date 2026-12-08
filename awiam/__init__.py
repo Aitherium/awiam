@@ -18,5 +18,5 @@ what you may do, `awseal` what proves it. Three packages, three questions.
 from .directory import Directory, DirectoryUnreadableError, Subject
 from .sessions import Resolution, Sessions
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 __all__ = ["Directory", "Subject", "DirectoryUnreadableError", "Sessions", "Resolution"]

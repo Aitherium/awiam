@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "awiam"
-version = "0.1.0"
+version = "1.0.0"
 description = "Who is this caller? — a directory and session store where deactivation is immediate and a corrupt store is never an empty one."
 readme = "README.md"
 requires-python = ">=3.10"
