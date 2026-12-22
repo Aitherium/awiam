@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Who is this caller? — a directory and session store where deactivation is immediate and a corrupt store is never an empty one."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+license = { text = "LicenseRef-MITNC-1.0" }
 # No dependencies. An identity check that needs a service to answer fails open
 # the moment that service is unreachable, which is the one time it matters.
 dependencies = []
