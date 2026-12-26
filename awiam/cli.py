@@ -9,6 +9,56 @@ from .directory import Directory, DirectoryUnreadableError, Subject
 from .sessions import Sessions
 
 
+def _normalize_argv(argv: list[str]) -> list[str]:
+    """Insert `--` before positional tokens/ids starting with `-` so argparse
+    never misparses urlsafe tokens (e.g. `secrets.token_urlsafe`) as flags."""
+    out = list(argv)
+    i = 0
+    n = len(out)
+    while i < n:
+        tok = out[i]
+        if tok in ("--", "-h", "--help"):
+            return out
+        if tok == "--store":
+            i += 2
+            continue
+        if tok.startswith("--store="):
+            i += 1
+            continue
+        if tok.startswith("-"):
+            return out
+        if tok in ("resolve", "revoke", "deactivate", "issue"):
+            rest = out[i + 1:]
+            if rest and rest[0] not in ("--", "-h", "--help") and rest[0].startswith("-"):
+                return out[:i + 1] + ["--"] + rest
+        elif tok == "add":
+            rest = out[i + 1:]
+            opts: list[str] = []
+            pos: list[str] = []
+            j = 0
+            while j < len(rest):
+                rt = rest[j]
+                if rt == "--":
+                    pos.extend(rest[j + 1:])
+                    return out[:i + 1] + opts + ["--"] + pos
+                if rt in ("-h", "--help"):
+                    return out
+                if rt == "--email" and j + 1 < len(rest):
+                    opts.extend([rt, rest[j + 1]])
+                    j += 2
+                    continue
+                if rt.startswith("--email="):
+                    opts.append(rt)
+                    j += 1
+                    continue
+                pos.append(rt)
+                j += 1
+            if pos and pos[0].startswith("-"):
+                return out[:i + 1] + opts + ["--"] + pos
+        return out
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     # GENERATED doctor intercept (gen_aw_doctor.py) -- do not edit
     _dv = locals().get("argv")
@@ -41,7 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("revoke")
     v.add_argument("token")
 
-    args = ap.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = ap.parse_args(_normalize_argv(raw_argv))
     directory = Directory(args.store)
     try:
         if args.cmd == "add":

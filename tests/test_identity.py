@@ -7,10 +7,10 @@ the system into that state and asserts it is refused, with the reason.
 """
 
 import json
+import secrets
 
 import pytest
-
-from awiam import Directory, DirectoryUnreadableError, Sessions, Subject
+from awiam import Directory, DirectoryUnreadableError, Sessions, Subject, cli
 
 
 def store(tmp_path):
@@ -102,3 +102,44 @@ def test_purge_only_removes_expired(tmp_path):
     Sessions(d, ttl=-1).issue("david")
     assert Sessions(d).purge_expired() == 1
     assert Sessions(d).resolve(live), "purge must not touch a live session"
+
+
+def test_cli_leading_dash_tokens_resolve_and_revoke(tmp_path, monkeypatch, capsys):
+    """Tokens from secrets.token_urlsafe start with '-' ~1/64 of the time.
+    CLI resolve/revoke must accept them both with and without '--'."""
+    store_file = tmp_path / "iam.json"
+    assert cli.main(["--store", str(store_file), "add", "david", "--email", "d@example.com"]) == 0
+
+    # Unknown leading-dash tokens (including '-h...') must exit 1 (refused), not 2 (argparse)
+    assert cli.main(["--store", str(store_file), "resolve", "-abc123"]) == 1
+    assert "REFUSED: unknown token" in capsys.readouterr().out
+    assert cli.main(["--store", str(store_file), "resolve", "--", "-abc123"]) == 1
+    assert "REFUSED: unknown token" in capsys.readouterr().out
+    assert cli.main(["--store", str(store_file), "resolve", "-h12345"]) == 1
+    assert "REFUSED: unknown token" in capsys.readouterr().out
+    assert cli.main(["--store", str(store_file), "revoke", "-abc123"]) == 0
+    assert "unknown token" in capsys.readouterr().out
+    assert cli.main(["--store", str(store_file), "revoke", "--", "-abc123"]) == 0
+    assert "unknown token" in capsys.readouterr().out
+
+    # Real issued tokens forced to start with '-'
+    for forced_tok in ("-MlF_test_token_12345", "-hMlF_test_token_67890"):
+        monkeypatch.setattr(secrets, "token_urlsafe", lambda _n=32, _t=forced_tok: _t)
+        assert cli.main(["--store", str(store_file), "issue", "david"]) == 0
+        issued = capsys.readouterr().out.strip().splitlines()[-1]
+        assert issued == forced_tok
+
+        assert cli.main(["--store", str(store_file), "resolve", issued]) == 0
+        assert "OK:" in capsys.readouterr().out
+
+        assert cli.main(["--store", str(store_file), "revoke", issued]) == 0
+        assert capsys.readouterr().out.strip() == "revoked"
+
+        assert cli.main(["--store", str(store_file), "resolve", "--", issued]) == 1
+        assert "REFUSED:" in capsys.readouterr().out
+
+    # Explicit -h / --help must still behave normally
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["resolve", "-h"])
+    assert exc_info.value.code == 0
+    capsys.readouterr()
